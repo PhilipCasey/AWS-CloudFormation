@@ -1,0 +1,137 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Description: Private VPC endpoints for ECS workloads
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: cloud-lab
+
+  AppVPCCidr:
+    Type: String
+    Default: 10.10.0.0/16
+  
+Resources:
+  EndPointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow HTTPS access to VPC Endpoints
+      VpcId:
+        Fn::ImportValue: !Sub '${EnvironmentName}-AppVpcId'
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: !Ref AppVPCCidr
+      Tags:
+        - Key: Name
+          Value: !Sub '${EnvironmentName}-endpoint-sg'
+
+  EcrApiEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      VpcId:
+        Fn::ImportValue: !Sub '${EnvironmentName}-AppVpcId'
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ecr.api'
+      PrivateDnsEnabled:  true
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${EnvironmentName}-AppSubnetId'
+      SecurityGroupIds:
+        - !Ref EndPointSecurityGroup
+      Tags:
+      - Key: Name
+        Value: !Sub '${EnvironmentName}-ecr-api-endpoint'
+      - Key: Environment  
+        Value: !Ref EnvironmentName
+
+  EcrDockerEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      VpcId: 
+        Fn::ImportValue: !Sub '${EnvironmentName}-AppVpcId'
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ecr.dkr'
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${EnvironmentName}-AppSubnetId'
+      SecurityGroupIds:
+        - !Ref EndPointSecurityGroup
+      Tags:
+      - Key: Name
+        Value: !Sub '${EnvironmentName}-ecr-dkr-endpoint'
+      - Key: Environment  
+        Value: !Ref EnvironmentName
+    
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Gateway
+      VpcId: 
+        Fn::ImportValue: !Sub '${EnvironmentName}-AppVpcId'
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3'
+      RouteTableIds:
+        - Fn::ImportValue: !Sub '${EnvironmentName}-AppRouteTableId'
+      Tags:
+      - Key: Name
+        Value: !Sub '${EnvironmentName}-s3-endpoint'
+      - Key: Environment  
+        Value: !Ref EnvironmentName
+      
+  CloudWatchLogsEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      VpcId: 
+        Fn::ImportValue: !Sub '${EnvironmentName}-AppVpcId'
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.logs'
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${EnvironmentName}-AppSubnetId'
+      SecurityGroupIds:
+        - !Ref EndPointSecurityGroup
+      Tags:
+      - Key: Name
+        Value: !Sub '${EnvironmentName}-logs-endpoint'
+      - Key: Environment  
+        Value: !Ref EnvironmentName
+  
+  SsmMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcEndpointType: Interface
+      VpcId: 
+        Fn::ImportValue: !Sub '${EnvironmentName}-AppVpcId'
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.ssmmessages'
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${EnvironmentName}-AppSubnetId'
+      SecurityGroupIds:
+        - !Ref EndPointSecurityGroup
+      Tags:
+      - Key: Name
+        Value: !Sub '${EnvironmentName}-ssmmessages-endpoint'
+      - Key: Environment  
+        Value: !Ref EnvironmentName
+
+Outputs:
+  EndpointSecurityGroup:
+    Description: Security group for interface vpc endpoints
+    Value: !Ref EndPointSecurityGroup
+    Export: 
+      Name: !Sub '${EnvironmentName}-EndpointSecurityGroup'
+  
+  EcrApiEndpointId:
+    Value: !Ref EcrApiEndpoint
+
+  EcrDockerEndpointId:
+    Value: !Ref EcrDockerEndpoint
+  
+  S3GatewayEndpointId:
+    Value: !Ref S3GatewayEndpoint
+  
+  CloudWatchLogsEndpointId:
+    Value: !Ref CloudWatchLogsEndpoint
+  
+  SsmMessagesEndpointId:
+    Value: !Ref SsmMessagesEndpoint

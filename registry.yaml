@@ -1,0 +1,37 @@
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: ECR Container Registry
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: cloud-lab
+
+Resources:
+  AppRespository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      RepositoryName: !Sub '${EnvironmentName}-apache'
+      ImageTagMutability: IMMUTABLE
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      Tags:
+        - Key: Name
+          Value: !Sub '${EnvironmentName}-apache'
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+Outputs:
+  AppRepositoryName:
+    Description: ECR Repository Name
+    Value: !Ref AppRespository
+    Export:
+      Name: !Sub '${EnvironmentName}-AppRepositoryName'
+
+  AppRespositoryUri:
+    Description: ECR Respository Uri
+    Value: !GetAtt AppRespository.RepositoryUri
+    Export: 
+      Name: !Sub '${EnvironmentName}-AppRepositoryUri'

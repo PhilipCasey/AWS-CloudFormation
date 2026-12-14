@@ -1,0 +1,136 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Cloud Engineer Lab - Networking Template
+
+Resources:
+  # Application VPC and Subnet Configuration
+  AppVPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.10.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: Application-VPC
+
+  AppSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref AppVPC
+      CidrBlock: 10.10.33.0/24
+      AvailabilityZone: !Select
+        - 0
+        - !GetAZs ''
+      Tags:
+        - Key: Name
+          Value: Application-Subnet
+
+  AppRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref AppVPC
+      Tags:
+        - Key: Name
+          Value: Application-Routes
+
+  AppSubnetRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref AppSubnet
+      RouteTableId: !Ref AppRouteTable
+
+  # Database VPC and Subnet Configuration
+  DatabaseVPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: Database-VPC
+
+  DatabaseSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref DatabaseVPC
+      CidrBlock: 10.20.1.0/24
+      AvailabilityZone: !Select
+        - 0
+        - !GetAZs ''
+      Tags:
+        - Key: Name
+          Value: Database-Subnet
+
+  DatabaseRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref DatabaseVPC
+      Tags:
+        - Key: Name
+          Value: Database-Routes
+
+  DatabaseSubnetRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref DatabaseSubnet
+      RouteTableId: !Ref DatabaseRouteTable
+
+  # VPC Peering Configuration
+  VPCPeering:
+    Type: AWS::EC2::VPCPeeringConnection
+    Properties:
+      VpcId: !Ref AppVPC
+      PeerVpcId: !Ref DatabaseVPC
+      Tags:
+        - Key: Name
+          Value: Application-Database-Peering
+
+  AppToDatabaseRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTable
+      DestinationCidrBlock: !GetAtt DatabaseVPC.CidrBlock
+      VpcPeeringConnectionId: !Ref VPCPeering
+
+  DatabasetoAppRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref DatabaseRouteTable
+      DestinationCidrBlock: !GetAtt AppVPC.CidrBlock
+      VpcPeeringConnectionId: !Ref VPCPeering
+
+Outputs:
+  AppVPCId:
+    Value: !Ref AppVPC
+    Description: The ID of the App VPC
+    Export:
+      Name: cloud-lab-AppVpcId
+
+  AppSubnetId:
+    Value: !Ref AppSubnet
+    Description: The ID of the App Subnet
+    Export:
+      Name: cloud-lab-AppSubnetId
+
+  AppRouteTableId:
+    Value: !Ref AppRouteTable
+    Description: The ID of the App Route Table
+    Export: 
+      Name: cloud-lab-AppRouteTableId
+
+  DatabaseVPCId:
+    Value: !Ref DatabaseVPC
+    Description: The ID of the Database VPC
+    Export:
+      Name: cloud-lab-DatabaseVpcId
+
+  DatabaseSubnetId:
+    Value: !Ref DatabaseSubnet
+    Description: The ID of the Database Subnet
+    Export:
+      Name: cloud-lab-DatabaseSubnetId
+
+  VPCPeeringId:
+    Value: !Ref VPCPeering
+    Description: The ID of the VPC Peering Connection

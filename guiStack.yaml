@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: GUI Builder for Cloud Engineer Lab  
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: The name of the S3 bucket
+    AllowedPattern: "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+
+  VersioningSetting:
+    Type: String
+    Description: "Set Versioning Status"
+    AllowedValues: 
+      - "Enabled"
+      - "Suspended"
+    Default: "Suspended"
+
+  Environment:
+    Type: String
+    Description: The environment for the S3 bucket
+    AllowedValues: 
+      - "Dev"
+      - "Staging"
+      - "Production"
+    Default: "Dev"
+
+
+Resources:
+  MyBucket:
+    Type: "AWS::S3::Bucket"
+    Properties:
+      BucketName: !Ref BucketName
+      VersioningConfiguration:
+        Status: !Ref VersioningSetting
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+
+Outputs:
+  BucketName:
+    Description: The name of the S3 bucket
+    Value: !Ref MyBucket
+  BucketArn:
+    Description: The ARN of the S3 bucket
+    Value: !GetAtt MyBucket.Arn

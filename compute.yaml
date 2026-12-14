@@ -1,0 +1,206 @@
+---
+AWSTemplateFormatVersion: 2010-09-09
+Description: |
+  EC2 Instances
+
+Parameters:
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-x86_64
+    
+Resources:
+  # Giving EC2 permission to use AWS services
+  # IAM Role
+  EC2SSMROLE:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: #Trust Policy: This sets who can assume this role
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com #Authorizes EC2 to assume this role
+            Action: sts:AssumeRole
+      ManagedPolicyArns: # Permission Policy: This sets what the role can do
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore   #AWS-managed IAM policy that grants the core permissions needed for SSM Agent to communicate with Systems Manager.
+  
+  # IAM Instance Profile
+  EC2SSMInstanceProfile:
+    # You don't directly attach an IAM role to an EC2 instance. You attach an instance profile containing the role.
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref EC2SSMROLE
+        
+  #########################################################################################
+  # Security groups for the EC2 instances
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Application Test instance - no inbound rules, outbound allowed by default
+      VpcId: !ImportValue cloud-lab-AppVpcId   #imports from the cloud-lab-network Stack
+      SecurityGroupIngress: 
+        - IpProtocol: icmp
+          FromPort: 8
+          ToPort: -1
+          CidrIp: 10.20.0.0/16
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Database Test instance
+      VpcId: !ImportValue cloud-lab-DatabaseVpcId   #imports from the cloud-lab-network Stack
+      SecurityGroupIngress: #Inbound firewall rule
+        - IpProtocol: tcp
+          FromPort: 8080
+          ToPort: 8080
+          CidrIp: 10.10.0.0/16  #Allow traffic from this network only
+          
+        - IpProtocol: icmp
+          FromPort: 8
+          ToPort: -1
+          CidrIp: 10.10.0.0/16
+          
+  AppEndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Application VPC access to SSM Endpoint
+      VpcId: !ImportValue cloud-lab-AppVpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 10.10.0.0/16
+
+  DatabaseEndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Database VPC access to SSM Endpoints
+      VpcId: !ImportValue cloud-lab-DatabaseVpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 10.20.0.0/16
+          
+  #########################################################################################
+  #AWS PrivateLink interface endpoint, which allows private resources in your VPC to reach an AWS service without going through an Internet Gateway or NAT Gateway.
+  # App Endpoints
+  AppSSMEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !ImportValue cloud-lab-AppVpcId
+      VpcEndpointType: Interface
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.ssm
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !ImportValue cloud-lab-AppSubnetId
+      SecurityGroupIds:
+        - !Ref AppEndpointSecurityGroup
+
+  AppSSMMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !ImportValue cloud-lab-AppVpcId
+      VpcEndpointType: Interface
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.ssmmessages
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !ImportValue cloud-lab-AppSubnetId
+      SecurityGroupIds:
+        - !Ref AppEndpointSecurityGroup
+
+  # Database Endpoints
+  DatabaseSSMEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !ImportValue cloud-lab-DatabaseVpcId
+      VpcEndpointType: Interface
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.ssm
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !ImportValue cloud-lab-DatabaseSubnetId
+      SecurityGroupIds:
+        - !Ref DatabaseEndpointSecurityGroup
+
+  DatabaseSSMMessagesEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !ImportValue cloud-lab-DatabaseVpcId
+      VpcEndpointType: Interface
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.ssmmessages
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !ImportValue cloud-lab-DatabaseSubnetId
+      SecurityGroupIds:
+        - !Ref DatabaseEndpointSecurityGroup
+
+  #########################################################################################
+  # EC2 Instances
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      IamInstanceProfile: !Ref EC2SSMInstanceProfile
+      InstanceType: t3.micro
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          SubnetId: !ImportValue cloud-lab-AppSubnetId
+          AssociatePublicIpAddress: false
+          GroupSet:
+            - !Ref AppSecurityGroup
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+      UserData:
+        Fn::Base64: | 
+          #cloud-config
+          hostname: EC2App01
+          fqdn: EC2App01.cloud-lab.local
+          prefer_fqdn_over_hostname: false
+          preserve_hostname: false
+          manage_etc_hosts: true
+      Tags:
+        - Key: Name
+          Value: cloud-lab-app
+
+  DatabaseInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: t3.micro
+      IamInstanceProfile: !Ref EC2SSMInstanceProfile
+      NetworkInterfaces:
+        - DeviceIndex: 0
+          SubnetId: !ImportValue cloud-lab-DatabaseSubnetId
+          AssociatePublicIpAddress: false
+          GroupSet:
+            - !Ref DatabaseSecurityGroup
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+      UserData:
+        Fn::Base64: | 
+          #cloud-config
+          hostname: EC2Data01
+          fqdn: EC2Data01.cloud-lab.local
+          prefer_fqdn_over_hostname: false
+          preserve_hostname: false
+          manage_etc_hosts: true
+      Tags:
+        - Key: Name
+          Value: cloud-lab-db
+
+#########################################################################################
+Outputs:
+  AppInstanceId:
+    Value: !Ref AppInstance
+
+  AppPrivateIP:
+    Value: !GetAtt AppInstance.PrivateIp
+
+  DatabaseInstanceId:
+    Value: !Ref DatabaseInstance
+
+  DatabasePrivateIP:
+    Value: !GetAtt DatabaseInstance.PrivateIp
