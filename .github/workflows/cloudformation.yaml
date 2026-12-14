@@ -76,6 +76,6 @@ jobs:
         run: |
           aws ssm get-parameter \
             --name /cloud-lab/cicd-test \
-            --query 'Parameter.Value'
+            --query 'Parameter.Value' \
             --output text
 
