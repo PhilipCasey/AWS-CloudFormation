@@ -20,8 +20,41 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          persist-credientials: false
+          persist-credentials: false
         
+      - name: Debug OIDC claims
+        run: |
+          python3 <<'PY'
+          import os
+          import urllib.request
+          import json
+          import base64
+
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          url += "&audience=sts.amazonaws.com"
+
+          request = urllib.request.Request(
+              url,
+              headers={
+                  "Authorization": "Bearer " +
+                  os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+              }
+          )
+
+          response = json.load(urllib.request.urlopen(request))
+          token = response["value"]
+
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+
+          for key in ["iss", "aud", "sub", "repository",
+                      "repository_id", "repository_owner_id", "ref"]:
+              print(f"{key}: {claims.get(key)}")
+          PY
+          
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
