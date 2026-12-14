@@ -1,4 +1,3 @@
-
 name: AWS CloudFormation CI/CD
 
 on:
@@ -11,6 +10,10 @@ on:
 permissions:
   id-token: write
   contents: read
+
+concurrency:
+  group: cloudformation-deployment
+  cancel-in-progress: false
 
 jobs:
   validate:
@@ -28,13 +31,51 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: GitHubActions-CloudFormation
+          role-session-name: GitHubActions-Validation
 
-      - name: Verify AWS identity
+      - name: Verify AWS Identity
         run: |
           aws sts get-caller-identity
 
-      - name: Validate network template
+      - name: Validate Network Template
         run: |
           aws cloudformation validate-template \
             --template-body file://network.yaml
+      
+      - name: Validate CI/CD Test Template
+        run: |
+          aws cloudformation validate-template \
+            --template-body file://cicd-test.yaml
+
+  deploy:
+    name: Deploy CloudFormation
+    runs-on: ubuntu-latest
+    needs: validate
+    
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: GitHubActions-Deployment
+
+      - name: Deploy CI/CD Test Stack
+        run: |
+          aws cloudformation deploy \
+            --template-file cicd-test.yaml \
+            --stack-name cloud-lab-cicd-test \
+            --no-fail-on-empty-changeset
+
+      - name: Verify Deployed Parameter
+        run: |
+          aws ssm get-parameter \
+            --name /cloud-lab/cicd-test \
+            --query 'Parameter.Value'
+            --output text
+

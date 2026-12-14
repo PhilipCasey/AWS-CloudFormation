@@ -1,0 +1,17 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Test Github Actions automated CloudFormation Deployment
+
+Resources:
+  PipelineTestParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /cloud-lab/cicd-test
+      Type: String
+      Tier: Standard
+      Value: "Deployment Version 1"
+      Description: GitHub Actions CI/CD test parameter
+
+Outputs:
+  ParameterName:
+    Description: CI/CD Test Parameter Name
+    Value: !Ref PipelineTestParameter 
