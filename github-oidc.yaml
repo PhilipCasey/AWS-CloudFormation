@@ -1,26 +1,39 @@
+
 AWSTemplateFormatVersion: '2010-09-09'
 
-Description: IAM role for GitHub Actions CI/CD Pipeline
+Description: IAM role for GitHub Actions CI/CD pipeline
 
 Parameters:
+
   GitHubOrganization:
     Type: String
     Default: PhilipCasey
 
+  GitHubOwnerId:
+    Type: String
+    Default: '40709052'
+
   GitHubRepository:
     Type: String
     Default: AWS-CloudFormation
+
+  GitHubRepositoryId:
+    Type: String
+    Default: '1496485367'
 
   GitHubBranch:
     Type: String
     Default: main
 
 Resources:
+
   GitHubActionsRole:
     Type: AWS::IAM::Role
     Properties:
       RoleName: cloud-lab-github-actions-role
+
       MaxSessionDuration: 3600
+
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -34,7 +47,8 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
                 token.actions.githubusercontent.com:sub: !Sub >-
-                  repo:${GitHubOrganization}/${GitHubRepository}:ref:refs/heads/${GitHubBranch}
+                  repo:${GitHubOrganization}@${GitHubOwnerId}/${GitHubRepository}@${GitHubRepositoryId}:ref:refs/heads/${GitHubBranch}
+
       Policies:
         - PolicyName: CloudFormationValidation
           PolicyDocument:
@@ -46,6 +60,7 @@ Resources:
                 Resource: '*'
 
 Outputs:
+
   GitHubActionsRoleArn:
-    Description: IAM Role ARN for GitHub Actions
+    Description: IAM role ARN for GitHub Actions
     Value: !GetAtt GitHubActionsRole.Arn
