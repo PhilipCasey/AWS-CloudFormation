@@ -1,0 +1,27 @@
+[
+    {
+        "template": "templates/cicd-test.yaml",
+        "stack": "cloud-lab-cicd-test",
+        "enabled": true
+    },
+    {
+        "template": "templates/network.yaml",
+        "stack": "cloud-lab-network",
+        "enabled": false
+    },
+    {
+        "template": "templates/compute.yaml",
+        "stack": "cloud-lab-compute",
+        "enabled": false
+    },
+    {
+        "template": "templates/registry.yaml",
+        "stack": "cloud-lab-registry",
+        "enabled": false
+    },
+    {
+        "template": "templates/endpoints.yaml",
+        "stack": "cloud-lab-endpoints",
+        "enabled": false
+    }
+]

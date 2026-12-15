@@ -78,16 +78,123 @@ jobs:
           done
 
 
-  deploy:
-    name: Deploy CloudFormation
+  detect:
+    name: Detect Changed Template
     runs-on: ubuntu-latest
     needs: validate
     if: github.ref == 'refs/heads/main'
 
+    outputs:
+      matrix: ${{ steps.changes.outputs.matrix }}
+      has_changes: ${{ steps.changes.outputs.has_changes }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect Deployment Targets
+        id: changes
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+
+        run: |
+          python3 <<'PY'
+          import json
+          import os
+          import subprocess
+
+          with open("config/deployments.json") as file:
+            deployments = json.load(file)
+
+          event = os.environ["GITHUB_EVENT_NAME"]
+          before = os.environ.get("BEFORE_SHA","")
+          current = os.environ["GITHUB_SHA"]
+
+          valid_base = (
+            before
+            and before != "0" * 40
+            and subprocess.run(
+              ["git", "cat-file", "-e", f"{before}^{{commit}}""], capture_output=True ).returncode == 0
+          )
+
+          if event == "workflow_dispatch" or not valid_base:
+            changed_files = None
+            print("Evaluating all enabled deployment targets")
+
+          else:
+            result = subprocess.check_output(
+              ["git","diff","--name-only","-z", before, current], 
+              text=True
+            )
+
+            changed_files = set(result.split("\0"))
+            changed_files.discard("")
+            
+            print("Changed Files:")
+            for file in sorted(changed_files):
+              print(file)
+
+          selected = []
+
+          for deployment in deployments:
+            template = deployment["template"]
+            stack = deployment["stack"]
+            
+            if not deployment["enabled"]:
+              print(f"SKIPPING {stack}: Deployment Disabled")
+              continue
+          
+            if (
+              changed_files is None
+              or template in changed_files
+              or "config/deployments.json" in changed_files
+            ):
+
+              if not os.path.isfile(template):
+                raise FileNotFoundError(template)
+              
+              print(f"SELECTING {stack}: Deployment Enabled")
+
+              selected.append({
+                "template": template,
+                "stack": deployment["stack"]
+              })
+            else:
+              print(f"SKIPPING {stack}: No Template Changes")
+
+          matrix = {"include": selected}
+
+          print("Deployment matrix:")
+          print(json.dumps(matrix, indent=2))
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            output.write(f"matrix={json.dumps(matrix)}\n")
+            output.write(
+              f"has_changes={str(bool(selected)).lower()}\n"
+            )
+          PY
+
+
+  deploy:
+    name: Deploy ${{ matrix.stack }}
+    runs-on: ubuntu-latest
+    needs: detect
+    if: >
+      github.ref == 'refs/heads/main' &&
+      needs.detect.outputs.has_changes == 'true'
+
     permissions:
       id-token: write
       contents: read
-    
+
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
@@ -101,17 +208,30 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: GitHubActions-Deployment
 
-      - name: Deploy CI/CD Test Stack
+      - name: Deploy CloudFormation Stack
+        env:
+          TEMPLATE_FILE: ${{ matrix.template }}
+          STACK_NAME: ${{ matrix.stack }} 
         run: |
+          echo "Deploying $TEMPLATE_FILE to $STACK_NAME"
           aws cloudformation deploy \
-            --template-file templates/cicd-test.yaml \
-            --stack-name cloud-lab-cicd-test \
+            --template-file "$TEMPLATE_FILE" \
+            --stack-name "$STACK_NAME" \
             --no-fail-on-empty-changeset
 
-      - name: Verify Deployed Parameter
+      - name: Verify Stack status
+        env:
+          STACK_NAME: ${{ matrix.stack }}
+        run: |
+          aws cloudformation describe-stacks \
+            --stack-name "$STACK_NAME" \
+            --query 'Stacks[0].StackStatus' \
+            --output text
+
+      - name: Verify deployed test parameter
+        if: matrix.stack == 'cloud-lab-cicd-test'
         run: |
           aws ssm get-parameter \
             --name /cloud-lab/cicd-test \
             --query 'Parameter.Value' \
             --output text
-
