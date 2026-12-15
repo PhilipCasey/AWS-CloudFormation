@@ -104,7 +104,7 @@ jobs:
       - name: Deploy CI/CD Test Stack
         run: |
           aws cloudformation deploy \
-            --template-file template/cicd-test.yaml \
+            --template-file templates/cicd-test.yaml \
             --stack-name cloud-lab-cicd-test \
             --no-fail-on-empty-changeset
 
