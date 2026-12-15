@@ -38,7 +38,7 @@ jobs:
          cfn-lint --version
 
       - name: Lint CloudFormation Templates
-        run | 
+        run: | 
           cfn-lint -r "${{ vars.AWS_REGION }}" -t templates/*.yaml
     
   
