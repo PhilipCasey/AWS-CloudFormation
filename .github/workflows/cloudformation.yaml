@@ -117,7 +117,7 @@ jobs:
             before
             and before != "0" * 40
             and subprocess.run(
-              ["git", "cat-file", "-e", f"{before}^{{commit}}""], capture_output=True ).returncode == 0
+              ["git", "cat-file", "-e", f"{before}^{{commit}}"], capture_output=True ).returncode == 0
           )
 
           if event == "workflow_dispatch" or not valid_base:
