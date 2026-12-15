@@ -8,10 +8,10 @@ Resources:
       Name: /cloud-lab/cicd-test
       Type: String
       Tier: Standard
-      Value: "Deployment Version 2"
+      Value: "Deployment Version 3"
       Description: GitHub Actions CI/CD test parameter
 
 Outputs:
   ParameterName:
     Description: CI/CD Test Parameter Name
-    Value: !Ref PipelineTestParameter 
+    Value: !Ref PipelineTestParameter
