@@ -179,7 +179,7 @@ jobs:
 
 
   deploy:
-    name: Deploy ${{ matrix.stack }}
+    name: Plan ${{ matrix.stack }}
     runs-on: ubuntu-latest
     needs: detect
     if: >
@@ -208,30 +208,23 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: GitHubActions-Deployment
 
-      - name: Deploy CloudFormation Stack
+      - name: Create CloudFormation Change Set
         env:
           TEMPLATE_FILE: ${{ matrix.template }}
           STACK_NAME: ${{ matrix.stack }} 
         run: |
-          echo "Deploying $TEMPLATE_FILE to $STACK_NAME"
+          echo "Planning $TEMPLATE_FILE to $STACK_NAME"
           aws cloudformation deploy \
             --template-file "$TEMPLATE_FILE" \
             --stack-name "$STACK_NAME" \
+            --no-execute-changeset \
             --no-fail-on-empty-changeset
 
-      - name: Verify Stack status
+      - name: List Available Change Sets
         env:
           STACK_NAME: ${{ matrix.stack }}
         run: |
-          aws cloudformation describe-stacks \
+          aws cloudformation list-change-sets \
             --stack-name "$STACK_NAME" \
-            --query 'Stacks[0].StackStatus' \
-            --output text
-
-      - name: Verify deployed test parameter
-        if: matrix.stack == 'cloud-lab-cicd-test'
-        run: |
-          aws ssm get-parameter \
-            --name /cloud-lab/cicd-test \
-            --query 'Parameter.Value' \
-            --output text
+            --query "Summaries[?Status=='CREATE_COMPLETE' && ExecutionStatus=='AVAILABLE'].{Name:ChangeSetName,ID:ChangeSetId,Created:CreationTime}" \
+            --output table

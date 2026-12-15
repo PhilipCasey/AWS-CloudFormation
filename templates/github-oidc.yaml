@@ -67,7 +67,7 @@ Resources:
                 Action:
                   - cloudformation:CreateChangeSet
                   - cloudformation:DescribeChangeSet
-                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:ListChangeSets
                   - cloudformation:DeleteChangeSet
                   - cloudformation:DescribeStacks
                   - cloudformation:DescribeStackEvents
@@ -75,18 +75,6 @@ Resources:
                   - cloudformation:GetTemplateSummary
                 Resource:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-cicd-test/*
-
-              - Effect: Allow
-                Action:
-                  - ssm:PutParameter
-                  - ssm:GetParameter
-                  - ssm:GetParameters
-                  - ssm:DeleteParameter
-                  - ssm:AddTagsToResource
-                  - ssm:RemoveTagsFromResource
-                  - ssm:ListTagsForResource
-                Resource:
-                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cloud-lab/cicd-test
 
 Outputs:
 
