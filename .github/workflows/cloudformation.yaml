@@ -5,20 +5,52 @@ on:
     branches:
       - main
 
+  pull_request:
+    branches:
+      - main
+
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
-  group: cloudformation-deployment
+  group: cloudformation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  lint:
+    name: CloudFormation Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install cfn-lint
+        run: | 
+          python3 -m pip install cfn-lint==1.63.0
+          
+      - name: Verify cfn-lint version
+        run: |
+         cfn-lint --version
+
+      - name: Lint CloudFormation Templates
+        run | 
+          cfn-lint -r "${{ vars.AWS_REGION }}" -t templates/*.yaml
+    
+  
   validate:
     name: Validate CloudFormation
     runs-on: ubuntu-latest
+    needs: lint
+    if: github.ref == 'refs/heads/main'
+
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -37,20 +69,24 @@ jobs:
         run: |
           aws sts get-caller-identity
 
-      - name: Validate Network Template
+      - name: Validate CloudFormation Templates
         run: |
-          aws cloudformation validate-template \
-            --template-body file://network.yaml
-      
-      - name: Validate CI/CD Test Template
-        run: |
-          aws cloudformation validate-template \
-            --template-body file://cicd-test.yaml
+          for template in templates/*.yaml; do
+            echo "Validating $template"
+            aws cloudformation validate-template \
+              --template-body "file://$template"
+          done
+
 
   deploy:
     name: Deploy CloudFormation
     runs-on: ubuntu-latest
     needs: validate
+    if: github.ref == 'refs/heads/main'
+
+    permissions:
+      id-token: write
+      contents: read
     
     steps:
       - name: Checkout Repository
