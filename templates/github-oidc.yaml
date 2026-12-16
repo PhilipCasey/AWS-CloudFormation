@@ -78,8 +78,16 @@ Resources:
                   - cloudformation:DescribeStackEvents
                   - cloudformation:DescribeStackResources
                   - cloudformation:GetTemplateSummary
+                  
                 Resource:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-cicd-test/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-ecs/*
+
+              - Effect: Allow
+                Action:
+                  - ecs:DescribeClusters
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/cloud-lab-ecs
 
   GitHubActionsExecutionRole:
     Type: AWS::IAM::Role
@@ -117,6 +125,7 @@ Resources:
                   - cloudformation:DescribeStackResources
                 Resource:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-cicd-test/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-ecs/*
 
               - Effect: Allow
                 Action:
@@ -130,6 +139,21 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cloud-lab/cicd-test
 
+              - Effect: Allow
+                Action:
+                  - ecs:CreateCluster
+                  - ecs:DescribeClusters
+                  - ecs:DeleteCluster
+                  - ecs:TagResource
+                  - ecs:UntagResource
+                  - ecs:ListTagsForResource
+                  - ecs:UpdateCluster
+                  - ecs:UpdateClusterSettings
+                  - ecs:PutClusterCapacityProviders
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/cloud-lab-ecs
+
+                  
 Outputs:
 
   GitHubActionsRoleArn:

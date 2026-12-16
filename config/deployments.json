@@ -23,5 +23,10 @@
         "template": "templates/endpoints.yaml",
         "stack": "cloud-lab-endpoints",
         "enabled": false
+    },
+    {
+        "template": "templates/ecs.yaml",
+        "stack": "cloud-lab-ecs",
+        "enabled": true
     }
 ]
