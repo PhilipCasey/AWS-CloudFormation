@@ -25,6 +25,11 @@ Parameters:
     Type: String
     Default: main
 
+  GitHubEnvironment:
+    Type: String
+    Default: aws-deployment
+    
+
 Resources:
 
   GitHubActionsRole:
@@ -76,8 +81,61 @@ Resources:
                 Resource:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-cicd-test/*
 
+  GitHubActionsExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: cloud-lab-github-execution-role
+
+      MaxSessionDuration: 3600
+
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub >-
+                arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action:
+              - sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub >-
+                  repo:${GitHubOrganization}@${GitHubOwnerId}/${GitHubRepository}@${GitHubRepositoryId}:environment:${GitHubEnvironment}
+
+      Policies:
+        - PolicyName: CloudFormationExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-cicd-test/*
+
+              - Effect: Allow
+                Action:
+                  - ssm:PutParameter
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:DeleteParameter
+                  - ssm:AddTagsToResource
+                  - ssm:RemoveTagsFromResource
+                  - ssm:ListTagsForResource
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cloud-lab/cicd-test
+
 Outputs:
 
   GitHubActionsRoleArn:
     Description: IAM role ARN for GitHub Actions
     Value: !GetAtt GitHubActionsRole.Arn
+
+  GitHubActionsExecutionRoleArn:
+    Description: IAM execution role ARN for GitHub Actions
+    Value: !GetAtt GitHubActionsExecutionRole.Arn
