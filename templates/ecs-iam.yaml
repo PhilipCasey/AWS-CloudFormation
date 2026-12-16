@@ -1,0 +1,68 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+
+Description: AWS Cloud Lab - ECS IAM roles
+
+Resources:
+
+  AppTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: cloud-lab-ecs-task-execution-role
+
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action:
+              - sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*
+
+      Policies:
+        - PolicyName: ECSTaskExecution
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+
+              # Authenticate to Amazon ECR
+              - Effect: Allow
+                Action:
+                  - ecr:GetAuthorizationToken
+                Resource: '*'
+
+              # Pull Apache container images
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/cloud-lab-apache
+
+              # Publish Apache container logs
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ecs/cloud-lab-apache:log-stream:*
+
+      Tags:
+        - Key: Name
+          Value: cloud-lab-ecs-task-execution-role
+        - Key: Environment
+          Value: Lab
+
+Outputs:
+
+  TaskExecutionRoleArn:
+    Description: ECS task execution IAM role ARN
+    Value: !GetAtt AppTaskExecutionRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-TaskExecutionRoleArn'
