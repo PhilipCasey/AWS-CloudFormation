@@ -245,7 +245,7 @@ jobs:
             --change-set-name "$CHANGE_SET_NAME" \
             --change-set-type "$CHANGE_SET_TYPE" \
             --template-body file://$TEMPLATE_FILE \
-            --description "Github commit $GITHUB_SHA"
+            --description "Github commit $GITHUB_SHA" \
             --query 'Id' \
             --output text)
           
