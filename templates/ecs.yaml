@@ -1,0 +1,41 @@
+AWSTemplateFormatVersion: "2010-09-09"
+
+Description: AWS ECS Fargate Infrastructure
+
+Resources:
+  AppCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: cloud-lab-ecs
+
+      CapacityProviders:
+        - FARGATE
+        - FARGATE_SPOT
+      
+      DefaultCapacityProviderStrategy:
+        - CapacityProvider: FARGATE
+          Weight: 1
+          
+      ClusterSettings:
+        - Name: containerInsights
+          Value: disabled
+      Tags:
+        - Key: Name
+          Value: cloud-lab-ecs
+        - Key: Environment
+          Value: Lab
+      
+Outputs:
+  AppClusterName: 
+    Description: ECS Cluster Name
+    Value: !Ref AppCluster
+    Export:
+      Name: !Sub '${AWS::StackName}-AppClusterName'
+    
+  AppClusterArn:
+    Description: ECS Cluster Arn
+    Value: !GetAtt AppCluster.Arn
+    Export: 
+      Name: !Sub '${AWS::StackName}-AppClusterArn'
+
+
