@@ -215,7 +215,7 @@ jobs:
         run: |
           mkdir -p plans
 
-          CHANGE_SET_NAME="github-${GITHUB-RUN-ID}-${GITHUB_RUN_ATTEMPT}"
+          CHANGE_SET_NAME="github-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
           echo "Planning $TEMPLATE_FILE to $STACK_NAME"
 
