@@ -120,6 +120,15 @@ Resources:
                   StringEquals:
                     aws:RequestedRegion: !Ref AWS::Region
 
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeSecurityGroups
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+
+
   GitHubActionsExecutionRole:
     Type: AWS::IAM::Role
     Properties:
@@ -256,6 +265,76 @@ Resources:
                 Condition:
                   StringEquals:
                     iam:PassedToService: ecs-tasks.amazonaws.com
+
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeInstances
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+
+              - Effect: Allow
+                Action:
+                  - ec2:CreateSecurityGroup
+                Resource:
+                  - !Sub
+                    - arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${AppVpcId}
+                    - AppVpcId: !ImportValue cloud-lab-AppVpcId
+
+              - Effect: Allow
+                Action:
+                  - ec2:CreateSecurityGroup
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Name: cloud-lab-ecs-task-sg
+                    aws:RequestTag/Environment: Lab            
+
+              - Effect: Allow
+                Action:
+                  - ec2:CreateTags
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*
+                Condition:
+                  StringEquals:
+                    ec2:CreateAction: CreateSecurityGroup
+                    aws:RequestTag/Name: cloud-lab-ecs-task-sg
+
+              - Effect: Allow
+                Action:
+                  - ec2:AuthorizeSecurityGroupIngress
+                  - ec2:AuthorizeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupIngress
+                  - ec2:RevokeSecurityGroupEgress
+                  - ec2:UpdateSecurityGroupRuleDescriptionsIngress
+                  - ec2:UpdateSecurityGroupRuleDescriptionsEgress
+                  - ec2:DeleteSecurityGroup
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Name: cloud-lab-ecs-task-sg
+                    aws:ResourceTag/Environment: Lab
+                  ArnEquals:
+                    ec2:Vpc: !Sub
+                      - arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${AppVpcId}
+                      - AppVpcId: !ImportValue cloud-lab-AppVpcId
+
+              - Effect: Allow
+                Action:
+                  - ec2:CreateTags
+                  - ec2:DeleteTags
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Name: cloud-lab-ecs-task-sg
+                    aws:ResourceTag/Environment: Lab
+
+                    
 Outputs:
 
   GitHubActionsRoleArn:
