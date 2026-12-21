@@ -19,12 +19,25 @@ Resources:
       ClusterSettings:
         - Name: containerInsights
           Value: disabled
+          
       Tags:
         - Key: Name
           Value: cloud-lab-ecs
         - Key: Environment
           Value: Lab
-      
+  
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /ecs/cloud-lab-apache
+      LogGroupClass: STANDARD
+      RetentionInDays: 7
+      Tags:
+        - Key: Name
+          Value: cloud-lab-apache
+        - Key: Environment
+          Value: Lab
+
 Outputs:
   AppClusterName: 
     Description: ECS Cluster Name
@@ -38,4 +51,7 @@ Outputs:
     Export: 
       Name: !Sub '${AWS::StackName}-AppClusterArn'
 
+  AppLogGroupName:
+    Description: Apache CloudWatch log group name
+    Value: !Ref AppLogGroup
 
