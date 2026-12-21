@@ -2,6 +2,12 @@ AWSTemplateFormatVersion: "2010-09-09"
 
 Description: AWS ECS Fargate Infrastructure
 
+Parameters:
+  S3PrefixListId:
+    Type: String
+    Description: AWS-Managed S3 Prefix list ID
+    Default: pl-7ba54012
+
 Resources:
   AppCluster:
     Type: AWS::ECS::Cluster
@@ -76,6 +82,33 @@ Resources:
         - Key: Environment
           Value: Lab
 
+  AppTaskSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security Gropu for ECS Fargate Tasks
+      GroupName: cloud-lab-ecs-task-sg
+      VpcId: !ImportValue cloud-lab-AppVpcId
+
+      SecurityGroupEgress:
+        - Description: HTTPS for interface VPC endpoints
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !ImportValue cloud-lab-EndpointSecurityGroup
+        
+        - Description: HTTPS to Amazon S3
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationPrefixListId: !Ref S3PrefixListId
+
+      Tags:
+        - Key: Name
+          Value: cloud-lab-ecs-task-sg
+        - Key: Environment
+          Value: Lab
+
+
 Outputs:
   AppClusterName: 
     Description: ECS Cluster Name
@@ -98,3 +131,9 @@ Outputs:
     Value: !Ref AppTaskDefinition
     Export:
       Name: !Sub ${AWS::StackName}-AppTaskDefinitionArn
+
+  AppTaskSecurityGroupId:
+    Description: ECS task security group ID
+    Value: !GetAtt AppTaskSecurityGroup.GroupId
+    Export:
+      Name: !Sub ${AWS::StackName}-AppTaskSecurityGroupId
