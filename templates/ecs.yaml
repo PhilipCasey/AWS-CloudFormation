@@ -25,7 +25,44 @@ Resources:
           Value: cloud-lab-ecs
         - Key: Environment
           Value: Lab
-  
+
+  AppTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: cloud-lab-apache
+      RequiresCompatibilities:
+        - FARGATE
+
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      
+      ExecutionRoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cloud-lab-ecs-task-execution-role
+      ContainerDefinitions:
+        - Name: apache
+          Image: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/cloud-lab-apache:v1
+          Essential: true
+          
+          PortMappings:
+            - ContainerPort: 80
+              Protocol: tcp
+          
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref AppLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+      Tags:
+        - Key: Name
+          Value: cloud-lab-apache
+        - Key: Environment
+          Value: Lab
+
   # CloudWatch Logs for Apache container output
   AppLogGroup:
     Type: AWS::Logs::LogGroup
@@ -56,3 +93,8 @@ Outputs:
     Description: Apache CloudWatch log group name
     Value: !Ref AppLogGroup
 
+  AppTaskDefinitionArn:
+    Description: Apache ECS Task Definition ARN
+    Value: !Ref AppTaskDefinition
+    Export:
+      Name: !Sub ${AWS::StackName}-AppTaskDefinitionArn
