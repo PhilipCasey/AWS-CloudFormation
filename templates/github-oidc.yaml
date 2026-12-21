@@ -212,8 +212,9 @@ Resources:
                   - logs:UntagResource
                 Resource:
                   - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ecs/cloud-lab-apache
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/ecs/cloud-lab-apache:*
 
-                  
+
 Outputs:
 
   GitHubActionsRoleArn:

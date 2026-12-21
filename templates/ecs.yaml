@@ -26,6 +26,7 @@ Resources:
         - Key: Environment
           Value: Lab
   
+  # CloudWatch Logs for Apache container output
   AppLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
