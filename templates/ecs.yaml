@@ -85,7 +85,7 @@ Resources:
   AppTaskSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Security Group for ECS Fargate Tasks
+      GroupDescription: Security Gropu for ECS Fargate Tasks
       GroupName: cloud-lab-ecs-task-sg
       VpcId: !ImportValue cloud-lab-AppVpcId
 
