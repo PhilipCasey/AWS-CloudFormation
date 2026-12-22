@@ -128,6 +128,11 @@ Resources:
                   StringEquals:
                     aws:RequestedRegion: !Ref AWS::Region
 
+              - Effect: Allow
+                Action:
+                  - ecs:DescribeServices
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/cloud-lab-ecs/cloud-lab-apache
 
   GitHubActionsExecutionRole:
     Type: AWS::IAM::Role
@@ -334,7 +339,44 @@ Resources:
                     aws:ResourceTag/Name: cloud-lab-ecs-task-sg
                     aws:ResourceTag/Environment: Lab
 
+              - Effect: Allow
+                Action:
+                  - ecs:CreateService
+                  - ecs:DescribeServices
+                  - ecs:UpdateService
+                  - ecs:DeleteService
+                  - ecs:ListServiceDeployments
+                  - ecs:ListTagsForResource
+                  - ecs:TagResource
+                  - ecs:UntagResource
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/cloud-lab-ecs/cloud-lab-apache
                     
+              - Effect: Allow
+                Action:
+                  - ecs:DescribeServiceDeployments
+                  - ecs:StopServiceDeployment
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/cloud-lab-ecs/cloud-lab-apache
+                  - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service-deployment/cloud-lab-ecs/cloud-lab-apache/*
+
+              - Effect: Allow
+                Action: 
+                  - ecs:ListClusters
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+
+              - Effect: Allow
+                Action:
+                  - ecs:ListServices
+                Resource: '*'
+                Condition:
+                  ArnEquals:
+                    ecs:cluster: !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/cloud-lab-ecs
+
+
 Outputs:
 
   GitHubActionsRoleArn:

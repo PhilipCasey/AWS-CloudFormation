@@ -85,7 +85,7 @@ Resources:
   AppTaskSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Security Gropu for ECS Fargate Tasks
+      GroupDescription: Security Group for ECS Fargate Tasks
       GroupName: cloud-lab-ecs-task-sg
       VpcId: !ImportValue cloud-lab-AppVpcId
 
@@ -108,6 +108,36 @@ Resources:
         - Key: Environment
           Value: Lab
 
+  AppService:
+    Type: AWS::ECS::Service
+    Properties:
+      ServiceName: cloud-lab-apache
+      Cluster: !Ref AppCluster
+      TaskDefinition: !Ref AppTaskDefinition
+      LaunchType: FARGATE
+      PlatformVersion: '1.4.0'
+      SchedulingStrategy: REPLICA
+      DesiredCount: 1
+      DeploymentController:
+        Type: ECS
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 100
+        MaximumPercent: 200
+        DeploymentCircuitBreaker:
+          Enable: true
+          Rollback: true
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets:
+            - !ImportValue cloud-lab-AppSubnetId
+          SecurityGroups:
+            - !GetAtt AppTaskSecurityGroup.GroupId
+      Tags:
+        - Key: Name
+          Value: cloud-lab-apache
+        - Key: Environment
+          Value: Lab
 
 Outputs:
   AppClusterName: 
@@ -137,3 +167,9 @@ Outputs:
     Value: !GetAtt AppTaskSecurityGroup.GroupId
     Export:
       Name: !Sub ${AWS::StackName}-AppTaskSecurityGroupId
+
+  AppServiceArn:
+    Description: Apache ECS Service Arn
+    Value: !Ref AppService
+    Export: 
+      Name: !Sub ${AWS::StackName}-AppServiceArn
