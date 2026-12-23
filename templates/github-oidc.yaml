@@ -78,10 +78,10 @@ Resources:
                   - cloudformation:DescribeStackEvents
                   - cloudformation:DescribeStackResources
                   - cloudformation:GetTemplateSummary
-                  
                 Resource:
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-cicd-test/*
                   - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-ecs/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/cloud-lab-network/*
 
               - Effect: Allow
                 Action:
@@ -133,6 +133,20 @@ Resources:
                   - ecs:DescribeServices
                 Resource:
                   - !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:service/cloud-lab-ecs/cloud-lab-apache
+
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeNetworkAcls
+                  - ec2:DescribeRouteTables
+                  - ec2:DescribeInternetGateways
+                  - ec2:DescribeVpnGateways
+                  - ec2:DescribeNetworkInterfaces
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+
 
   GitHubActionsExecutionRole:
     Type: AWS::IAM::Role
@@ -376,7 +390,144 @@ Resources:
                   ArnEquals:
                     ecs:cluster: !Sub arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:cluster/cloud-lab-ecs
 
+        - PolicyName: NetworkDeployment
+          PolicyDocument: 
+            Version: '2012-10-17'
+            Statement:
+              # Read only network discovery
+              - Effect: Allow
+                Action:
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeNetworkAcls
+                  - ec2:DescribeRouteTables
+                  - ec2:DescribeInternetGateways
+                  - ec2:DescribeVpnGateways
+                  - ec2:DescribeNetworkInterfaces
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
 
+              # Authorize operations against the application VPC
+              - Effect: Allow
+                Action:
+                  - ec2:CreateSubnet
+                  - ec2:CreateRouteTable
+                  - ec2:AttachInternetGateway
+                  - ec2:DetachInternetGateway
+                Resource: 
+                  - !Sub
+                    - arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${VpcId}
+                    - VpcId: !ImportValue cloud-lab-AppVpcId
+
+              # Allow creation of tagged network resources
+              - Effect: Allow
+                Action:
+                  - ec2:CreateSubnet
+                  - ec2:CreateRouteTable
+                  - ec2:CreateInternetGateway
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*
+                Condition:
+                  StringEquals: 
+                    aws:RequestTag/Environment: Lab
+
+              # Allow resource Tagging during creation
+              - Effect: Allow
+                Action:
+                  - ec2:CreateTags
+                Resource: 
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Environment: Lab
+                    ec2:CreateAction:
+                      - CreateSubnet
+                      - CreateRouteTable
+                      - CreateInternetGateway
+              
+              # Manage Lab subnets in the application VPC
+              - Effect: Allow
+                Action:
+                  - ec2:ModifySubnetAttribute
+                  - ec2:DeleteSubnet
+                  - ec2:AssociateRouteTable
+                  - ec2:ReplaceRouteTableAssociation
+                  - ec2:DisassociateRouteTable
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Environment: Lab
+                  ArnEquals:
+                    ec2:Vpc: !Sub
+                      - arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${VpcId}
+                      - VpcId: !ImportValue cloud-lab-AppVpcId
+
+              # Manage Lab route tables in the application VPC
+              - Effect: Allow
+                Action: 
+                  - ec2:CreateRoute
+                  - ec2:ReplaceRoute
+                  - ec2:DeleteRoute
+                  - ec2:DeleteRouteTable
+                  - ec2:AssociateRouteTable
+                  - ec2:ReplaceRouteTableAssociation
+                  - ec2:DisassociateRouteTable
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Environment: Lab
+                  ArnEquals:
+                    ec2:Vpc: !Sub
+                      - arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${VpcId}
+                      - VpcId: !ImportValue cloud-lab-AppVpcId
+              
+              # Allow association with the existing private route table
+              - Effect: Allow
+                Action: 
+                  - ec2:AssociateRouteTable
+                  - ec2:ReplaceRouteTableAssociation
+                  - ec2:DisassociateRouteTable
+                Resource: 
+                  - !Sub
+                    - arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/${RouteTableId}
+                    - RouteTableId: !ImportValue cloud-lab-AppRouteTableId
+              
+              # Manage lab internet gateway
+              - Effect: Allow
+                Action:
+                  - ec2:AttachInternetGateway
+                  - ec2:DetachInternetGateway
+                  - ec2:DeleteInternetGateway
+                Resource: 
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*
+                Condition: 
+                  StringEquals:
+                    aws:ResourceTag/Environment: Lab
+
+              # Manage tags on existing lab network resources
+              - Effect: Allow
+                Action:
+                  - ec2:CreateTags
+                  - ec2:DeleteTags
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:route-table/*
+                  - !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:internet-gateway/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Environment: Lab
+                  ForAllValues:StringEquals:
+                    aws:TagKeys:
+                      - Name
+
+                    
 Outputs:
 
   GitHubActionsRoleArn:

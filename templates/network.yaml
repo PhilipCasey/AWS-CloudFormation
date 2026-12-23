@@ -1,6 +1,12 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Cloud Engineer Lab - Networking Template
 
+Parameters:
+  AppSecondaryAvailabilityZone:
+    Type: String
+    Description: Secondary Availability Zone for application infrastructure
+    Default: us-east-2b
+
 Resources:
   # Application VPC and Subnet Configuration
   AppVPC:
@@ -100,6 +106,100 @@ Resources:
       DestinationCidrBlock: !GetAtt AppVPC.CidrBlock
       VpcPeeringConnectionId: !Ref VPCPeering
 
+ # Secondary private application subnet
+  AppPrivateSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref AppVPC
+      CidrBlock: 10.10.34.0/24
+      AvailabilityZone: !Ref AppSecondaryAvailabilityZone
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: Application-Private-Subnet-2
+        - Key: Environment
+          Value: Lab
+  
+  AppPrivateSubnet2RouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref AppRouteTable
+      SubnetId: !Ref AppPrivateSubnet2
+
+  # Public application subnets for the ALB
+  AppPublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref AppVPC
+      CidrBlock: 10.10.1.0/24
+      AvailabilityZone: !GetAtt AppSubnet.AvailabilityZone
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: Application-Public-Subnet-1
+        - Key: Environment
+          Value: Lab
+
+  AppPublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref AppVPC
+      CidrBlock: 10.10.2.0/24
+      AvailabilityZone: !Ref AppSecondaryAvailabilityZone
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: Application-Public-Subnet-2
+        - Key: Environment
+          Value: Lab
+
+  # Internet Gateway
+  AppInternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - Key: Name
+          Value: Application-Internet-Gateway
+        - Key: Environment
+          Value: Lab
+  
+  AppInternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref AppVPC
+      InternetGatewayId: !Ref AppInternetGateway
+
+  #Public Route Table
+  AppPublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref AppVPC
+      Tags:
+        - Key: Name
+          Value: Application-Public-Routes
+        - Key: Environment
+          Value: Lab
+
+  AppPublicInternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AppInternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref AppPublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref AppInternetGateway
+
+  AppPublicSubnet1RouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref AppPublicRouteTable
+      SubnetId: !Ref AppPublicSubnet1
+
+  AppPublicSubnet2RouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref AppPublicRouteTable
+      SubnetId: !Ref AppPublicSubnet2
+
 Outputs:
   AppVPCId:
     Value: !Ref AppVPC
@@ -134,3 +234,27 @@ Outputs:
   VPCPeeringId:
     Value: !Ref VPCPeering
     Description: The ID of the VPC Peering Connection
+
+  AppPrivateSubnet2Id:
+    Description: Secondary private application subnet ID
+    Value: !Ref AppPrivateSubnet2
+    Export:
+      Name: cloud-lab-AppPrivateSubnet2Id
+
+  AppPublicSubnet1Id:
+    Description: First public application subnet ID
+    Value: !Ref AppPublicSubnet1
+    Export:
+      Name: cloud-lab-AppPublicSubnet1Id
+
+  AppPublicSubnet2Id:
+    Description: Second public application subnet ID
+    Value: !Ref AppPublicSubnet2
+    Export:
+      Name: cloud-lab-AppPublicSubnet2Id
+
+  AppPublicRouteTableId:
+    Description: Public application route table ID
+    Value: !Ref AppPublicRouteTable
+    Export:
+      Name: cloud-lab-AppPublicRouteTableId
