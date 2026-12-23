@@ -7,7 +7,7 @@
     {
         "template": "templates/network.yaml",
         "stack": "cloud-lab-network",
-        "enabled": false
+        "enabled": true
     },
     {
         "template": "templates/compute.yaml",
